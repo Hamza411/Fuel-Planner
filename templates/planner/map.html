@@ -61,12 +61,12 @@
 
   <script>
     const map = L.map('map').setView([39.8, -98.5], 4);
-    // Free, keyless basemap on Carto's CDN. OSM's own tile server blocks apps
-    // and localhost origins under its usage policy, so we don't use it here.
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    // Keyless basemap (Esri World Street Map). Overridable via MAP_TILE_URL /
+    // MAP_TILE_ATTRIBUTION in .env — CARTO now watermarks keyless tiles and
+    // OSM's public server blocks apps, so Esri is the reliable default.
+    L.tileLayer('{{ map_tile_url|escapejs }}', {
       maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
+      attribution: '{{ map_tile_attribution|escapejs }}'
     }).addTo(map);
 
     let routeLayer = L.layerGroup().addTo(map);

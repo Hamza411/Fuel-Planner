@@ -46,7 +46,7 @@ python manage.py runserver
 | Driving route        | [OSRM](https://project-osrm.org) public server                      | **1**             |
 | Geocode start/finish | [Nominatim](https://nominatim.openstreetmap.org) (OpenStreetMap)   | 2 (max)           |
 | Station locations    | Travel Mapping [HighwayData](https://github.com/compdude/HighwayData) (interstate exits) + GeoNames (cities), resolved **offline** at load time | 0 |
-| Map tiles (UI)       | [CARTO](https://carto.com/basemaps) basemaps (OSM data) via Leaflet | browser only      |
+| Map tiles (UI)       | [Esri World Street Map](https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer) via Leaflet (keyless) | browser only      |
 
 The routing service is called exactly **once** per unique route (cached in
 memory); repeat queries are instant. Geocoding of start/finish is also cached

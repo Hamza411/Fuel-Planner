@@ -167,5 +167,14 @@ NOMINATIM_USER_AGENT = env("NOMINATIM_USER_AGENT", default="fuelroute-planner/1.
 CITY_LOOKUP_FILE = BASE_DIR / "data" / "us_cities.json"
 # Offline interstate-exit->coordinate lookup (Travel Mapping / OSM).
 EXIT_LOOKUP_FILE = BASE_DIR / "data" / "interstate_exits.json"
+# Basemap tiles for the map UI (free, keyless). Override to use another provider.
+MAP_TILE_URL = env(
+    "MAP_TILE_URL",
+    default="https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+)
+MAP_TILE_ATTRIBUTION = env(
+    "MAP_TILE_ATTRIBUTION",
+    default='Tiles &copy; <a href="https://www.esri.com">Esri</a> — Source: Esri, DeLorme, NAVTEQ',
+)
 # In-memory cache for route/geocode results (avoids repeat third-party calls).
 ENABLE_CACHE = True

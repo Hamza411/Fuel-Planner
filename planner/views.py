@@ -16,7 +16,14 @@ from .serializers import RouteQuerySerializer
 
 @require_GET
 def map_page(request):
-    return render(request, "planner/map.html")
+    return render(
+        request,
+        "planner/map.html",
+        {
+            "map_tile_url": settings.MAP_TILE_URL,
+            "map_tile_attribution": settings.MAP_TILE_ATTRIBUTION,
+        },
+    )
 
 
 @api_view(["GET"])
