@@ -1,6 +1,7 @@
 services:
   web:
     build: .
+    image: fuel-planner:latest
     container_name: fuel-planner
     restart: unless-stopped
     environment:

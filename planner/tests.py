@@ -3,6 +3,7 @@ from unittest import mock
 from django.test import SimpleTestCase, override_settings
 from rest_framework.test import APIClient
 
+from planner.geocode import geocode_place, parse_us_city_state
 from planner.geocoders import geocode_station, parse_interstate_exit
 from planner.route import optimize_fuel, _cluster_stations, project_stations
 
@@ -151,3 +152,60 @@ class RouteAPITests(SimpleTestCase):
         self.assertEqual(resp.data["vehicle"]["mpg"], 10)
         self.assertEqual(resp.data["fuel_plan"]["total_miles"], 10.0)
         self.assertEqual(resp.data["route"]["geometry"]["type"], "LineString")
+
+
+class OptimizeFuelEdgeCaseTests(SimpleTestCase):
+    @override_settings(VEHICLE_RANGE_MILES=500, VEHICLE_MPG=10)
+    def test_ignores_station_past_destination_short_trip(self):
+        # Station at mile 320 is beyond this 300-mile trip and must be ignored
+        # (this previously crashed with station=None at the destination).
+        stations = [
+            {"milepost": 100.0, "retail_price": 3.0, "name": "A"},
+            {"milepost": 250.0, "retail_price": 2.0, "name": "B"},
+            {"milepost": 320.0, "retail_price": 1.0, "name": "Past"},
+        ]
+        plan = optimize_fuel(stations, total_miles=300.0)
+        self.assertTrue(plan["feasible"])
+        self.assertEqual(plan["total_cost"], 0.0)  # starts full, 300 mi range
+        self.assertEqual(plan["stops"], [])
+
+    @override_settings(VEHICLE_RANGE_MILES=500, VEHICLE_MPG=10)
+    def test_ignores_station_past_destination_long_trip(self):
+        stations = [
+            {"milepost": 200.0, "retail_price": 2.0, "name": "A"},
+            {"milepost": 700.0, "retail_price": 1.0, "name": "B"},  # past 600-mi dest
+        ]
+        plan = optimize_fuel(stations, total_miles=600.0)
+        self.assertTrue(plan["feasible"])
+        self.assertEqual([s["name"] for s in plan["stops"]], ["A"])
+        self.assertAlmostEqual(plan["total_cost"], 20.0, places=2)
+
+    @override_settings(VEHICLE_RANGE_MILES=500, VEHICLE_MPG=10)
+    def test_station_exactly_at_destination(self):
+        stations = [{"milepost": 300.0, "retail_price": 1.0, "name": "AtDest"}]
+        plan = optimize_fuel(stations, total_miles=300.0)
+        self.assertTrue(plan["feasible"])
+        self.assertEqual(plan["stops"], [])
+
+
+class GeocodeFallbackTests(SimpleTestCase):
+    def test_parse_city_state(self):
+        self.assertEqual(parse_us_city_state("Chicago, IL"), ("IL", "Chicago"))
+        self.assertEqual(parse_us_city_state("Chicago, Illinois"), ("IL", "Chicago"))
+        self.assertEqual(parse_us_city_state("Chicago, IL, USA"), ("IL", "Chicago"))
+        self.assertIsNone(parse_us_city_state("123 Main St, Chicago, IL"))
+        self.assertIsNone(parse_us_city_state("Chicago"))
+
+    def test_offline_city_geocode(self):
+        res = geocode_place("Chicago, IL")
+        self.assertIsNotNone(res)
+        lat, lon, name = res
+        self.assertAlmostEqual(lat, 41.85, delta=1.0)
+        self.assertAlmostEqual(lon, -87.65, delta=1.5)
+
+    def test_failures_are_not_cached(self):
+        from planner.geocode import _geocode_cache
+        _geocode_cache.clear()
+        with mock.patch("planner.geocode._geocode_nominatim", return_value=None):
+            self.assertIsNone(geocode_place("Nowhereville, ZZ"))
+            self.assertIsNone(geocode_place("Nowhereville, ZZ"))

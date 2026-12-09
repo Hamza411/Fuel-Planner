@@ -167,10 +167,14 @@ def optimize_fuel(stations: list[dict], total_miles: float):
     mpg = settings.VEHICLE_MPG
     tank_gallons = range_miles / mpg
 
-    # (distance, price, station)
+    # (distance, price, station). Stations at/after the destination are dropped
+    # so the destination is always the final point (projection can put a station
+    # a fraction of a mile beyond the route end).
     pts = [(0.0, 0.0, None)]
     for s in stations:
-        pts.append((s["milepost"], s["retail_price"], s))
+        d = s["milepost"]
+        if 0.0 <= d < total_miles:
+            pts.append((d, s["retail_price"], s))
     pts.append((total_miles, 0.0, None))
     pts.sort(key=lambda p: p[0])
 
@@ -233,11 +237,12 @@ def optimize_fuel(stations: list[dict], total_miles: float):
 
 
 def _make_stop(station: dict | None, milepost: float, gallons: float, price: float) -> dict:
+    st = station or {}
     return {
-        "name": station["name"] if station else "Start",
-        "city": station.get("city", ""),
-        "state": station.get("state", ""),
-        "address": station.get("address", ""),
+        "name": st.get("name", "Start"),
+        "city": st.get("city", ""),
+        "state": st.get("state", ""),
+        "address": st.get("address", ""),
         "price_per_gallon": round(float(price), 3),
         "gallons": round(float(gallons), 2),
         "cost": round(float(gallons) * float(price), 2),

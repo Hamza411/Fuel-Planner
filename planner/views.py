@@ -2,6 +2,7 @@ from django.conf import settings
 from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.http import require_GET
+import requests
 from rest_framework import status
 from rest_framework.decorators import api_view, throttle_classes
 from rest_framework.response import Response
@@ -65,9 +66,15 @@ def route_api(request):
 
     try:
         result = build_fuel_plan(start_lat, start_lon, finish_lat, finish_lon, Station.objects.all())
-    except Exception as exc:  # routing/network failure
+    except requests.RequestException as exc:  # routing service unreachable / HTTP error
         return Response(
-            {"error": f"Routing failed: {exc}"}, status=status.HTTP_502_BAD_GATEWAY
+            {"error": f"Routing service unavailable: {exc}"},
+            status=status.HTTP_502_BAD_GATEWAY,
+        )
+    except Exception as exc:  # unexpected internal error
+        return Response(
+            {"error": f"Could not build route: {exc}"},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
         )
 
     route = result["route"]
