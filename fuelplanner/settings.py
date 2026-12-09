@@ -157,10 +157,12 @@ VEHICLE_RANGE_MILES = env("VEHICLE_RANGE_MILES", default=500)     # full-tank ra
 VEHICLE_MPG = env("VEHICLE_MPG", default=10)                      # miles per gallon
 # Stations further than this many miles from the route polyline are ignored.
 MAX_STATION_DISTANCE_MILES = env("MAX_STATION_DISTANCE_MILES", default=30.0)
-# Free routing / geocoding endpoints (no API key required).
-OSRM_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving"
-NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
-NOMINATIM_USER_AGENT = "fuelroute-planner/1.0 (contact: local demo)"
+# Free routing / geocoding endpoints (no API key required). These can be
+# overridden from the environment if you point at a self-hosted OSRM or a
+# different geocoder.
+OSRM_ROUTE_URL = env("OSRM_ROUTE_URL", default="https://router.project-osrm.org/route/v1/driving")
+NOMINATIM_SEARCH_URL = env("NOMINATIM_SEARCH_URL", default="https://nominatim.openstreetmap.org/search")
+NOMINATIM_USER_AGENT = env("NOMINATIM_USER_AGENT", default="fuelroute-planner/1.0 (contact: local demo)")
 # Offline city->coordinate lookup built from GeoNames US dump.
 CITY_LOOKUP_FILE = BASE_DIR / "data" / "us_cities.json"
 # Offline interstate-exit->coordinate lookup (Travel Mapping / OSM).
