@@ -15,3 +15,6 @@ data/US.zip
 
 # .env
 .env
+
+# Local SSH key for pushing to Hamza411 (never commit)
+.ssh/
