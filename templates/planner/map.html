@@ -79,7 +79,7 @@
       document.getElementById('stops').innerHTML = '';
 
       try {
-        const url = new URL('/api/route/', location.origin);
+        const url = new URL('/api/v1/route/', location.origin);
         url.searchParams.set('start', start);
         url.searchParams.set('finish', finish);
         const res = await fetch(url);

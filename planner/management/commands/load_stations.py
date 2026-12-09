@@ -13,7 +13,7 @@ import csv
 from django.core.management.base import BaseCommand, CommandError
 from django.conf import settings
 
-from planner.geocode import lookup_city_coords
+from planner.geocoders import geocode_station
 from planner.models import Station
 
 
@@ -22,9 +22,17 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("csv_path", nargs="?", default=str(settings.BASE_DIR / "data" / "fuel-prices.csv"))
+        parser.add_argument(
+            "--if-empty",
+            action="store_true",
+            help="Skip loading if stations already exist (for container restarts).",
+        )
 
     def handle(self, *args, **options):
         path = options["csv_path"]
+        if options["if_empty"] and Station.objects.exists():
+            self.stdout.write(self.style.SUCCESS(f"Stations already loaded ({Station.objects.count()}); skipping."))
+            return
         self.stdout.write(f"Loading stations from {path}")
 
         rows = []
@@ -59,11 +67,13 @@ class Command(BaseCommand):
                 )
 
         geocoded = 0
+        by_source = {"interstate_exit": 0, "city_centroid": 0}
         stations = []
         for row in rows:
-            coords = lookup_city_coords(row["state"], row["city"])
-            if coords is not None:
+            geo = geocode_station(row["state"], row["city"], row["address"])
+            if geo is not None:
                 geocoded += 1
+                by_source[geo["source"]] = by_source.get(geo["source"], 0) + 1
             stations.append(
                 Station(
                     opis_id=row["opis_id"],
@@ -73,8 +83,10 @@ class Command(BaseCommand):
                     state=row["state"],
                     rack_id=row["rack_id"],
                     retail_price=row["price"],
-                    lat=coords[0] if coords else None,
-                    lon=coords[1] if coords else None,
+                    lat=geo["lat"] if geo else None,
+                    lon=geo["lon"] if geo else None,
+                    geocode_source=geo["source"] if geo else "",
+                    geocode_accuracy_miles=geo["accuracy_miles"] if geo else None,
                 )
             )
 
@@ -84,7 +96,9 @@ class Command(BaseCommand):
         self.stdout.write(
             self.style.SUCCESS(
                 f"Loaded {len(stations)} stations; {geocoded} geocoded "
-                f"({geocoded / len(stations) * 100:.1f}%)"
+                f"({geocoded / len(stations) * 100:.1f}%)  "
+                f"[interstate_exit={by_source['interstate_exit']}, "
+                f"city_centroid={by_source['city_centroid']}]"
             )
         )
 

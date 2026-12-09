@@ -244,6 +244,8 @@ def _make_stop(station: dict | None, milepost: float, gallons: float, price: flo
         "milepost": round(float(milepost), 2),
         "lat": station.get("lat"),
         "lon": station.get("lon"),
+        "geocode_source": station.get("geocode_source", ""),
+        "geocode_accuracy_miles": station.get("geocode_accuracy_miles"),
     }
 
 
@@ -278,8 +280,13 @@ def build_fuel_plan(start_lat: float, start_lon: float, end_lat: float, end_lon:
             "city": s.city,
             "state": s.state,
             "address": s.address,
+            "geocode_source": s.geocode_source,
+            "geocode_accuracy_miles": s.geocode_accuracy_miles,
         }
-        for s in qs.only("lat", "lon", "retail_price", "name", "city", "state", "address")
+        for s in qs.only(
+            "lat", "lon", "retail_price", "name", "city", "state", "address",
+            "geocode_source", "geocode_accuracy_miles",
+        )
     ]
 
     projected = project_stations(coords, station_dicts)

@@ -1,5 +1,9 @@
-from django.test import SimpleTestCase, override_settings
+from unittest import mock
 
+from django.test import SimpleTestCase, override_settings
+from rest_framework.test import APIClient
+
+from planner.geocoders import geocode_station, parse_interstate_exit
 from planner.route import optimize_fuel, _cluster_stations, project_stations
 
 
@@ -82,3 +86,68 @@ class ProjectionTests(SimpleTestCase):
         merged = _cluster_stations(projected)
         names = [s["name"] for s in merged]
         self.assertEqual(names, ["Cheap", "Other"])
+
+
+class ParseInterstateExitTests(SimpleTestCase):
+    def test_exit_and_interstate(self):
+        self.assertEqual(parse_interstate_exit("I-44, EXIT 283 & US-69"), ("44", "283"))
+
+    def test_letter_suffixes(self):
+        self.assertEqual(parse_interstate_exit("I-35E, EXIT 45A"), ("35E", "45A"))
+        self.assertEqual(parse_interstate_exit("I 95, EXIT 12-B"), ("95", "12B"))
+
+    def test_no_interstate(self):
+        self.assertIsNone(parse_interstate_exit("MAIN ST, EXIT 5"))
+
+    def test_no_exit(self):
+        self.assertIsNone(parse_interstate_exit("I-10 & MAIN ST"))
+
+
+class StationGeocodeTests(SimpleTestCase):
+    def test_exit_precision(self):
+        geo = geocode_station("OK", "Big Cabin", "I-44, EXIT 283 & US-69")
+        self.assertEqual(geo["source"], "interstate_exit")
+        self.assertAlmostEqual(geo["lat"], 36.565875, places=3)
+        self.assertAlmostEqual(geo["lon"], -95.214386, places=3)
+
+    def test_city_fallback(self):
+        geo = geocode_station("OK", "Big Cabin", "MAIN ST")
+        self.assertEqual(geo["source"], "city_centroid")
+
+    def test_unresolvable(self):
+        self.assertIsNone(geocode_station("ON", "Toronto", "whatever"))
+
+
+class RouteAPITests(SimpleTestCase):
+    def setUp(self):
+        self.client = APIClient()
+
+    def test_missing_params(self):
+        resp = self.client.get("/api/v1/route/")
+        self.assertEqual(resp.status_code, 400)
+
+    def test_invalid_coords(self):
+        resp = self.client.get("/api/v1/route/?start_lat=999&start_lon=0&finish_lat=1&finish_lon=1")
+        self.assertEqual(resp.status_code, 400)
+
+    @mock.patch("planner.views.build_fuel_plan")
+    def test_valid_coords_response_shape(self, mock_build):
+        mock_build.return_value = {
+            "route": {"coords": [[-74.0, 40.7], [-74.1, 40.8]], "distance_miles": 10.0},
+            "candidates": [{}],
+            "plan": {
+                "stops": [],
+                "total_cost": 0.0,
+                "total_gallons": 0.0,
+                "total_miles": 10.0,
+                "feasible": True,
+                "remaining_tank_gallons": 50.0,
+            },
+        }
+        resp = self.client.get(
+            "/api/v1/route/?start_lat=40.7&start_lon=-74.0&finish_lat=40.8&finish_lon=-74.1"
+        )
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.data["vehicle"]["mpg"], 10)
+        self.assertEqual(resp.data["fuel_plan"]["total_miles"], 10.0)
+        self.assertEqual(resp.data["route"]["geometry"]["type"], "LineString")

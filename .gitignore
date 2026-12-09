@@ -6,8 +6,12 @@ venv/
 
 # Django
 db.sqlite3
+db/
 staticfiles/
 
 # Large generated data (rebuild with load_stations / geonames download)
 data/US.txt
 data/US.zip
+
+# .env
+.env

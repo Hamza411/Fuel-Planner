@@ -12,20 +12,28 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 
 from pathlib import Path
 
+import environ
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+env = environ.Env(
+    DEBUG=(bool, False),
+    ALLOWED_HOSTS=(list, ["localhost", "127.0.0.1"]),
+)
+environ.Env.read_env(BASE_DIR / ".env")
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-g%5e#6)m)8#b+cz-nm*jt(!c8)n!_rxpthab0un9aabm9qd0bh'
+SECRET_KEY = env("DJANGO_SECRET_KEY", default="django-insecure-dev-only-key-change-me")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = env("DEBUG")
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = env("ALLOWED_HOSTS")
 
 
 # Application definition
@@ -37,11 +45,13 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
     'planner',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -76,7 +86,7 @@ WSGI_APPLICATION = 'fuelplanner.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': env('SQLITE_PATH', default=str(BASE_DIR / 'db.sqlite3')),
     }
 }
 
@@ -116,23 +126,44 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / "staticfiles"
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# --- Django REST Framework ---------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_RENDERER_CLASSES": [
+        "rest_framework.renderers.JSONRenderer",
+        "rest_framework.renderers.BrowsableAPIRenderer",
+    ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": env("API_THROTTLE_RATE", default="30/min"),
+    },
+}
+
 # --- Fuel route app configuration ------------------------------------------
 # Vehicle assumptions (per the exercise).
-VEHICLE_RANGE_MILES = 500     # full-tank range
-VEHICLE_MPG = 10              # miles per gallon
+VEHICLE_RANGE_MILES = env("VEHICLE_RANGE_MILES", default=500)     # full-tank range
+VEHICLE_MPG = env("VEHICLE_MPG", default=10)                      # miles per gallon
 # Stations further than this many miles from the route polyline are ignored.
-MAX_STATION_DISTANCE_MILES = 30.0
+MAX_STATION_DISTANCE_MILES = env("MAX_STATION_DISTANCE_MILES", default=30.0)
 # Free routing / geocoding endpoints (no API key required).
 OSRM_ROUTE_URL = "https://router.project-osrm.org/route/v1/driving"
 NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
 NOMINATIM_USER_AGENT = "fuelroute-planner/1.0 (contact: local demo)"
 # Offline city->coordinate lookup built from GeoNames US dump.
 CITY_LOOKUP_FILE = BASE_DIR / "data" / "us_cities.json"
+# Offline interstate-exit->coordinate lookup (Travel Mapping / OSM).
+EXIT_LOOKUP_FILE = BASE_DIR / "data" / "interstate_exits.json"
 # In-memory cache for route/geocode results (avoids repeat third-party calls).
 ENABLE_CACHE = True

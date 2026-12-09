@@ -13,6 +13,8 @@ class Station(models.Model):
     retail_price = models.FloatField()  # USD per gallon
     lat = models.FloatField(null=True, blank=True)
     lon = models.FloatField(null=True, blank=True)
+    geocode_source = models.CharField(max_length=32, blank=True, default="")
+    geocode_accuracy_miles = models.FloatField(null=True, blank=True)
 
     class Meta:
         ordering = ["state", "city", "retail_price"]
