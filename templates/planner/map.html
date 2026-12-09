@@ -61,9 +61,12 @@
 
   <script>
     const map = L.map('map').setView([39.8, -98.5], 4);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 18,
-      attribution: '&copy; OpenStreetMap contributors'
+    // Free, keyless basemap on Carto's CDN. OSM's own tile server blocks apps
+    // and localhost origins under its usage policy, so we don't use it here.
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      maxZoom: 19,
+      subdomains: 'abcd',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
     }).addTo(map);
 
     let routeLayer = L.layerGroup().addTo(map);

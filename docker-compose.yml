@@ -10,7 +10,7 @@ services:
       API_THROTTLE_RATE: ${API_THROTTLE_RATE:-30/min}
       SQLITE_PATH: /app/db/db.sqlite3
     ports:
-      - "8000:8000"
+      - "8001:8000"
     volumes:
       # Persist the SQLite database across container restarts.
       - sqlite_data:/app/db
