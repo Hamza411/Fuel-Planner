@@ -1,0 +1,52 @@
+{
+  "info": {
+    "name": "Fuel Route Planner",
+    "description": "Django API: given a US start/finish, returns the driving route (GeoJSON) and the cost-optimal fuel stops for a 500-mile-range, 10-mpg vehicle.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Full route - New York to Los Angeles",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/route/?start=New%20York%2C%20NY&finish=Los%20Angeles%2C%20CA"
+      },
+      "response": []
+    },
+    {
+      "name": "2. Short route - within one tank",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/route/?start=Chicago%2C%20IL&finish=St.%20Louis%2C%20MO"
+      },
+      "response": []
+    },
+    {
+      "name": "3. Direct coordinates (fastest, skips geocoding)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/route/?start_lat=41.8781&start_lon=-87.6298&finish_lat=38.6270&finish_lon=-90.1994"
+      },
+      "response": []
+    },
+    {
+      "name": "4. Validation error - missing params",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/route/"
+      },
+      "response": []
+    }
+  ]
+}
