@@ -1,0 +1,157 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fuel Route Planner</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root { --accent: #0b6e4f; --bg: #f5f7f9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: #1a2733; }
+    header { background: #102a3c; color: #fff; padding: 14px 20px; }
+    header h1 { margin: 0; font-size: 20px; }
+    header p { margin: 4px 0 0; font-size: 13px; color: #b9ccd9; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px 20px; background: #fff; border-bottom: 1px solid #e3e9ee; }
+    .controls input { flex: 1 1 220px; padding: 10px 12px; border: 1px solid #c9d5dd; border-radius: 6px; font-size: 14px; }
+    .controls button { padding: 10px 18px; background: var(--accent); color: #fff; border: 0; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .controls button:disabled { background: #9db5a9; cursor: wait; }
+    .layout { display: grid; grid-template-columns: 1fr 340px; gap: 0; height: calc(100vh - 112px); }
+    #map { height: 100%; }
+    aside { background: #fff; border-left: 1px solid #e3e9ee; overflow-y: auto; padding: 16px; }
+    aside h2 { margin: 0 0 10px; font-size: 15px; color: #33414e; }
+    .stat { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e3e9ee; font-size: 13px; }
+    .stat b { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+    th, td { padding: 6px 5px; text-align: left; border-bottom: 1px solid #eef2f5; }
+    th { color: #5b6b78; font-weight: 600; }
+    .error { color: #b00020; font-size: 13px; margin-top: 10px; }
+    .note { font-size: 11px; color: #7a8a97; margin-top: 14px; line-height: 1.5; }
+    @media (max-width: 760px) { .layout { grid-template-columns: 1fr; height: auto; } #map { height: 55vh; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⛽ Fuel Route Planner</h1>
+    <p>Optimal fuel stops along a US route — 500 mi range, 10 mpg, cheapest diesel/retail price.</p>
+  </header>
+
+  <div class="controls">
+    <input id="start" placeholder="Start (e.g. New York, NY)" value="New York, NY">
+    <input id="finish" placeholder="Finish (e.g. Los Angeles, CA)" value="Los Angeles, CA">
+    <button id="go" onclick="planRoute()">Plan route</button>
+  </div>
+
+  <div class="layout">
+    <div id="map"></div>
+    <aside>
+      <h2>Fuel plan</h2>
+      <div id="summary">Enter a start and finish to begin.</div>
+      <div id="stops"></div>
+      <div id="error" class="error"></div>
+      <div class="note">
+        Fuel stations are geocoded to city centroids (offline GeoNames lookup), so marker
+        positions are approximate to within a few miles. The route and station coordinates
+        come from the free OSRM &amp; Nominatim services (no API key).
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const map = L.map('map').setView([39.8, -98.5], 4);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 18,
+      attribution: '&copy; OpenStreetMap contributors'
+    }).addTo(map);
+
+    let routeLayer = L.layerGroup().addTo(map);
+
+    async function planRoute() {
+      const start = document.getElementById('start').value.trim();
+      const finish = document.getElementById('finish').value.trim();
+      const btn = document.getElementById('go');
+      const err = document.getElementById('error');
+      err.textContent = '';
+      btn.disabled = true;
+      document.getElementById('summary').textContent = 'Planning…';
+      document.getElementById('stops').innerHTML = '';
+
+      try {
+        const url = new URL('/api/route/', location.origin);
+        url.searchParams.set('start', start);
+        url.searchParams.set('finish', finish);
+        const res = await fetch(url);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+
+        render(data);
+      } catch (e) {
+        err.textContent = 'Error: ' + e.message;
+        document.getElementById('summary').textContent = '';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function render(data) {
+      routeLayer.clearLayers();
+
+      const geo = data.route.geometry.coordinates.map(c => [c[1], c[0]]);
+      const line = L.polyline(geo, { color: '#2563eb', weight: 4, opacity: 0.85 }).addTo(routeLayer);
+
+      const bounds = line.getBounds();
+
+      // Start / finish markers
+      const s = data.start, f = data.finish;
+      L.marker([s.lat, s.lon]).addTo(routeLayer).bindPopup('<b>Start</b><br>' + s.display_name).openPopup();
+      L.marker([f.lat, f.lon]).addTo(routeLayer).bindPopup('<b>Finish</b><br>' + f.display_name);
+
+      // Fuel stops
+      const stops = data.fuel_plan.stops || [];
+      const icon = L.divIcon({
+        className: '',
+        html: '<div style="background:#f59e0b;border:2px solid #fff;border-radius:50%;width:14px;height:14px;box-shadow:0 1px 3px rgba(0,0,0,.4)"></div>',
+        iconSize: [14, 14], iconAnchor: [7, 7]
+      });
+      stops.forEach(st => {
+        if (st.lat == null) return;
+        L.marker([st.lat, st.lon], { icon }).addTo(routeLayer).bindPopup(
+          `<b>${st.name}</b><br>${st.city}, ${st.state}<br>` +
+          `$${st.price_per_gallon}/gal · ${st.gallons} gal · $${st.cost}<br>` +
+          `<small>mile ${st.milepost}</small>`
+        );
+        bounds.extend([st.lat, st.lon]);
+      });
+
+      map.fitBounds(bounds.pad(0.15));
+
+      // Summary panel
+      const p = data.fuel_plan;
+      const summary = document.getElementById('summary');
+      summary.innerHTML = `
+        <div class="stat"><span>Distance</span><b>${p.total_miles} mi</b></div>
+        <div class="stat"><span>Fuel stops</span><b>${stops.length}</b></div>
+        <div class="stat"><span>Fuel bought</span><b>${p.total_gallons} gal</b></div>
+        <div class="stat"><span>Total spent</span><b>$${p.total_cost}</b></div>
+        <div class="stat"><span>Avg price paid</span><b>$${(p.total_gallons > 0 ? (p.total_cost / p.total_gallons).toFixed(2) : '0.00')}/gal</b></div>
+        ${p.feasible ? '' : '<div class="error">⚠ Route may exceed 500-mi gaps between stations.</div>'}
+      `;
+
+      const stopsEl = document.getElementById('stops');
+      if (stops.length) {
+        let html = '<h2>Refuel here</h2><table><tr><th>#</th><th>Station</th><th>$/gal</th><th>Gal</th><th>Cost</th></tr>';
+        stops.forEach((st, i) => {
+          html += `<tr><td>${i + 1}</td><td>${escapeHtml(st.name)}<br><small>${st.city}, ${st.state}</small></td>` +
+                  `<td>${st.price_per_gallon}</td><td>${st.gallons}</td><td>$${st.cost}</td></tr>`;
+        });
+        html += '</table>';
+        stopsEl.innerHTML = html;
+      }
+    }
+
+    function escapeHtml(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  </script>
+</body>
+</html>
